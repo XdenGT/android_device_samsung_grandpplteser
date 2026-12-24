@@ -1,0 +1,14 @@
+Oreo (lineage-15.1) patch seti
+==============================
+
+Bu dizin, grandppltedx lineage-15.1 ağacından olduğu gibi taşındı.
+
+**Pie için yeniden uyarlanacak.** Patch'ler Android 8.0 (Oreo) dönemine aittir;
+LineageOS 16.0 (Android 9 Pie) kaynaklarına uygulanmadan önce rebase edilmelidir.
+Bu yapılmadan build alınmamalıdır.
+
+Kullanım (Pie rebase sonrası):
+
+    cd <AOSP_ROOT>
+    sh device/samsung/grandpplteser/patches/install.sh
+    sh device/samsung/grandpplteser/patches/uninstall.sh
