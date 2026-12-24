@@ -1,0 +1,14 @@
+diff --git a/jni/fmr/Android.mk b/jni/fmr/Android.mk
+index d6a6ec1..a91a324 100644
+--- a/jni/fmr/Android.mk
++++ b/jni/fmr/Android.mk
+@@ -37,6 +37,9 @@ LOCAL_SHARED_LIBRARIES := \
+ LOCAL_MODULE := libfmjni
+ LOCAL_MODULE_TAGS := optional
+ 
++# Pie: legacy FM JNI has unused parameters/variables; build treats them as errors.
++LOCAL_CFLAGS += -Wno-unused-parameter -Wno-unused-variable -Wno-unused-function
++
+ include $(BUILD_SHARED_LIBRARY)
+ 
+ endif # BOARD_HAVE_BCM_FM
