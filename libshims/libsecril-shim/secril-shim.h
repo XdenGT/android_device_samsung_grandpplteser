@@ -15,7 +15,7 @@
 #include <cutils/compiler.h>
 #include <cutils/properties.h>
 #include <sys/cdefs.h>
-#include <telephony/ril.h>
+#include <telephony_legacy/ril.h>
 #include <utils/Log.h>
 
 #define RIL_LIB_PATH "system/vendor/lib/libsec-ril.so"
