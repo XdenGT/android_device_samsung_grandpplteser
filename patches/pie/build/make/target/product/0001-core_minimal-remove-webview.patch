@@ -1,0 +1,12 @@
+diff --git a/target/product/core_minimal.mk b/target/product/core_minimal.mk
+index b8e04e0ca..24ea14ef4 100644
+--- a/target/product/core_minimal.mk
++++ b/target/product/core_minimal.mk
+@@ -88,7 +88,6 @@ PRODUCT_PACKAGES += \
+     uncrypt \
+     vndk_snapshot_package \
+     voip-common \
+-    webview \
+     webview_zygote \
+ 
+ # Wifi modules
