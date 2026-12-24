@@ -1,0 +1,96 @@
+diff --git a/media/libaudiohal/4.0/Android.bp b/media/libaudiohal/4.0/Android.bp
+index 833defad8..5325fafee 100644
+--- a/media/libaudiohal/4.0/Android.bp
++++ b/media/libaudiohal/4.0/Android.bp
+@@ -21,6 +21,7 @@ cc_library_shared {
+     cflags: [
+         "-Wall",
+         "-Wextra",
++        "-DLEGACY_MTK_AV_BLOB",
+         "-Werror",
+     ],
+     shared_libs: [
+diff --git a/media/libaudiohal/4.0/DeviceHalLocal.cpp b/media/libaudiohal/4.0/DeviceHalLocal.cpp
+index a245dd9c2..0a932bd04 100644
+--- a/media/libaudiohal/4.0/DeviceHalLocal.cpp
++++ b/media/libaudiohal/4.0/DeviceHalLocal.cpp
+@@ -186,6 +186,10 @@ status_t DeviceHalLocal::setAudioPortConfig(const struct audio_port_config *conf
+ }
+ 
+ status_t DeviceHalLocal::getMicrophones(std::vector<media::MicrophoneInfo> *microphones) {
++#ifdef LEGACY_MTK_AV_BLOB
++    (void)microphones;
++    return INVALID_OPERATION;
++#else
+     if (mDev->get_microphones == NULL) return INVALID_OPERATION;
+     size_t actual_mics = AUDIO_MICROPHONE_MAX_COUNT;
+     audio_microphone_characteristic_t mic_array[AUDIO_MICROPHONE_MAX_COUNT];
+@@ -195,6 +199,7 @@ status_t DeviceHalLocal::getMicrophones(std::vector<media::MicrophoneInfo> *micr
+         microphones->push_back(microphoneInfo);
+     }
+     return status;
++#endif
+ }
+ 
+ status_t DeviceHalLocal::dump(int fd) {
+diff --git a/media/libaudiohal/4.0/StreamHalLocal.cpp b/media/libaudiohal/4.0/StreamHalLocal.cpp
+index e9d96bf9f..eb36205c2 100644
+--- a/media/libaudiohal/4.0/StreamHalLocal.cpp
++++ b/media/libaudiohal/4.0/StreamHalLocal.cpp
+@@ -234,6 +234,10 @@ status_t StreamOutHalLocal::getPresentationPosition(uint64_t *frames, struct tim
+ }
+ 
+ status_t StreamOutHalLocal::updateSourceMetadata(const SourceMetadata& sourceMetadata) {
++#ifdef LEGACY_MTK_AV_BLOB
++    (void)sourceMetadata;
++    return INVALID_OPERATION;
++#else
+     if (mStream->update_source_metadata == nullptr) {
+         return INVALID_OPERATION;
+     }
+@@ -244,6 +248,7 @@ status_t StreamOutHalLocal::updateSourceMetadata(const SourceMetadata& sourceMet
+     };
+     mStream->update_source_metadata(mStream, &metadata);
+     return OK;
++#endif
+ }
+ 
+ status_t StreamOutHalLocal::start() {
+@@ -308,6 +313,10 @@ status_t StreamInHalLocal::getCapturePosition(int64_t *frames, int64_t *time) {
+ }
+ 
+ status_t StreamInHalLocal::updateSinkMetadata(const SinkMetadata& sinkMetadata) {
++#ifdef LEGACY_MTK_AV_BLOB
++    (void)sinkMetadata;
++    return INVALID_OPERATION;
++#else
+     if (mStream->update_sink_metadata == nullptr) {
+         return INVALID_OPERATION;
+     }
+@@ -318,6 +327,7 @@ status_t StreamInHalLocal::updateSinkMetadata(const SinkMetadata& sinkMetadata)
+     };
+     mStream->update_sink_metadata(mStream, &metadata);
+     return OK;
++#endif
+ }
+ 
+ status_t StreamInHalLocal::start() {
+@@ -342,6 +352,10 @@ status_t StreamInHalLocal::getMmapPosition(struct audio_mmap_position *position)
+ }
+ 
+ status_t StreamInHalLocal::getActiveMicrophones(std::vector<media::MicrophoneInfo> *microphones) {
++#ifdef LEGACY_MTK_AV_BLOB
++    (void)microphones;
++    return INVALID_OPERATION;
++#else
+     if (mStream->get_active_microphones == NULL) return INVALID_OPERATION;
+     size_t actual_mics = AUDIO_MICROPHONE_MAX_COUNT;
+     audio_microphone_characteristic_t mic_array[AUDIO_MICROPHONE_MAX_COUNT];
+@@ -351,6 +365,7 @@ status_t StreamInHalLocal::getActiveMicrophones(std::vector<media::MicrophoneInf
+         microphones->push_back(microphoneInfo);
+     }
+     return status;
++#endif
+ }
+ 
+ } // namespace V4_0
