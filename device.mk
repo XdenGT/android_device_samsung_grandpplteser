@@ -382,3 +382,7 @@ PRODUCT_PACKAGES += \
 	fsck.ntfs \
 	mkfs.ntfs \
 	mount.ntfs
+
+# The base tree ships WebView as a Git LFS pointer; install WebView separately
+# after the first boot (Google System WebView 138.0.7204.181, 32-bit ARM).
+PRODUCT_PACKAGES := $(filter-out webview,$(PRODUCT_PACKAGES))
