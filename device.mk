@@ -260,6 +260,8 @@ PRODUCT_PACKAGES += \
 	wifi2agps \
 	libepos \
 	libcurl \
+	android.hardware.gnss@1.0-impl \
+	android.hardware.gnss@1.0-service \
         libboringssl-compat
 	
 PRODUCT_COPY_FILES += \
@@ -269,7 +271,9 @@ PRODUCT_COPY_FILES += \
 
 # Camera
 PRODUCT_PACKAGES += \
-	Snap
+	Snap \
+	android.hardware.camera.provider@2.4-impl-legacy \
+	android.hardware.camera.provider@2.4-service
 
 #-- perm
 PRODUCT_COPY_FILES += \
@@ -383,5 +387,5 @@ PRODUCT_PACKAGES := $(filter-out webview,$(PRODUCT_PACKAGES))
 
 # Build-29 (v1.1): append the project version after the device name
 # so the ZIP is lineage-16.0-YYYYMMDD-UNOFFICIAL-grandpplteser-v1.1.zip
-LINEAGE_DEVICE_VERSION_SUFFIX := -v1.1
+LINEAGE_DEVICE_VERSION_SUFFIX := -v1.2
 
