@@ -1,0 +1,44 @@
+diff --git a/configs/manifest.xml b/configs/manifest.xml
+index e01c820..2318c93 100644
+--- a/configs/manifest.xml
++++ b/configs/manifest.xml
+@@ -20,15 +20,6 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.camera.provider</name>
+-        <transport>hwbinder</transport>
+-        <version>2.4</version>
+-        <interface>
+-            <name>ICameraProvider</name>
+-            <instance>legacy/0</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl">
+         <name>android.hardware.configstore</name>
+         <transport>hwbinder</transport>
+diff --git a/device.mk b/device.mk
+index d20a1b4..0306390 100644
+--- a/device.mk
++++ b/device.mk
+@@ -260,8 +260,6 @@ PRODUCT_PACKAGES += \
+ 	wifi2agps \
+ 	libepos \
+ 	libcurl \
+-	android.hardware.gnss@1.0-impl \
+-        android.hardware.gnss@1.0-service \
+         libboringssl-compat
+ 	
+ PRODUCT_COPY_FILES += \
+@@ -271,9 +269,7 @@ PRODUCT_COPY_FILES += \
+ 
+ # Camera
+ PRODUCT_PACKAGES += \
+-	Snap \
+-	android.hardware.camera.provider@2.4-impl-legacy \
+-	android.hardware.camera.provider@2.4-service
++	Snap
+ 
+ #-- perm
+ PRODUCT_COPY_FILES += \

@@ -260,8 +260,6 @@ PRODUCT_PACKAGES += \
 	wifi2agps \
 	libepos \
 	libcurl \
-	android.hardware.gnss@1.0-impl \
-        android.hardware.gnss@1.0-service \
         libboringssl-compat
 	
 PRODUCT_COPY_FILES += \
@@ -271,9 +269,7 @@ PRODUCT_COPY_FILES += \
 
 # Camera
 PRODUCT_PACKAGES += \
-	Snap \
-	android.hardware.camera.provider@2.4-impl-legacy \
-	android.hardware.camera.provider@2.4-service
+	Snap
 
 #-- perm
 PRODUCT_COPY_FILES += \
