@@ -1,0 +1,65 @@
+diff --git a/net/netlink_utils.cpp b/net/netlink_utils.cpp
+index adaa37e..31f71dc 100644
+--- a/net/netlink_utils.cpp
++++ b/net/netlink_utils.cpp
+@@ -156,7 +156,7 @@ bool NetlinkUtils::GetInterfaces(uint32_t wiphy_index,
+     return false;
+   }
+   if (response.empty()) {
+-    LOG(ERROR) << "No interface is found";
++    LOG(DEBUG) << "No interface is found yet";
+     return false;
+   }
+   for (auto& packet : response) {
+diff --git a/server.cpp b/server.cpp
+index 59745f1..ae9b5d6 100644
+--- a/server.cpp
++++ b/server.cpp
+@@ -18,6 +18,8 @@
+ 
+ #include <sstream>
+ 
++#include <unistd.h>
++
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
+ #include <android-base/strings.h>
+@@ -325,20 +327,27 @@ bool Server::SetupInterface(const std::string& iface_name,
+           this,
+           _1));
+ 
+-  interfaces_.clear();
+-  if (!netlink_utils_->GetInterfaces(wiphy_index_, &interfaces_)) {
+-    LOG(ERROR) << "Failed to get interfaces info from kernel";
+-    return false;
+-  }
+-
+-  for (const auto& iface : interfaces_) {
+-    if (iface.name == iface_name) {
+-      *interface = iface;
+-      return true;
++  // WMT creates wlan0 asynchronously after the vendor WiFi HAL start
++  // request.  The first enable can therefore reach wificond just before the
++  // interface exists.  Poll briefly instead of failing the whole enable.
++  constexpr int kMaxAttempts = 30;
++  for (int attempt = 0; attempt < kMaxAttempts; ++attempt) {
++    interfaces_.clear();
++    if (netlink_utils_->GetInterfaces(wiphy_index_, &interfaces_)) {
++      for (const auto& iface : interfaces_) {
++        if (iface.name == iface_name) {
++          *interface = iface;
++          return true;
++        }
++      }
++    }
++    if (attempt + 1 < kMaxAttempts) {
++      usleep(100000);
+     }
+   }
+ 
+-  LOG(ERROR) << "No usable interface found";
++  LOG(ERROR) << "No usable interface '" << iface_name
++             << "' found after waiting for WMT";
+   return false;
+ }
+ 

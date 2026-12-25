@@ -1,0 +1,34 @@
+diff --git a/configs/manifest.xml b/configs/manifest.xml
+index 2318c93..638ad2f 100644
+--- a/configs/manifest.xml
++++ b/configs/manifest.xml
+@@ -20,6 +20,15 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
++    <hal format="hidl">
++        <name>android.hardware.bluetooth</name>
++        <transport>hwbinder</transport>
++        <version>1.0</version>
++        <interface>
++            <name>IBluetoothHci</name>
++            <instance>default</instance>
++        </interface>
++    </hal>
+     <hal format="hidl">
+         <name>android.hardware.configstore</name>
+         <transport>hwbinder</transport>
+diff --git a/device.mk b/device.mk
+index 0306390..ff29232 100644
+--- a/device.mk
++++ b/device.mk
+@@ -144,7 +144,8 @@ PRODUCT_COPY_FILES += \
+ 
+ #-- BT
+ PRODUCT_PACKAGES += \
+-	android.hardware.bluetooth@1.0-impl
++	android.hardware.bluetooth@1.0-impl \
++	android.hardware.bluetooth@1.0-service
+ 
+ PRODUCT_COPY_FILES += \
+ 	frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/android.hardware.bluetooth_le.xml \

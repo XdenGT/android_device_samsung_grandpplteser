@@ -1,0 +1,75 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 28f8b24..c045992 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -196,6 +196,7 @@ TARGET_POWERHAL_SET_INTERACTIVE_EXT := $(DEVICE_PATH)/power/power.c
+ 
+ # Wifi
+ BOARD_WLAN_DEVICE := MediaTek
++WIFI_HIDL_FEATURE_DISABLE_AP_MAC_RANDOMIZATION := true
+ WPA_SUPPLICANT_VERSION := VER_0_8_X
+ BOARD_HOSTAPD_DRIVER := NL80211
+ BOARD_HOSTAPD_PRIVATE_LIB := lib_driver_cmd_mt66xx
+diff --git a/mtk/wpa_supplicant/Android.mk b/mtk/wpa_supplicant/Android.mk
+index 115997a..6dbf3d8 100644
+--- a/mtk/wpa_supplicant/Android.mk
++++ b/mtk/wpa_supplicant/Android.mk
+@@ -15,9 +15,11 @@
+ #
+ LOCAL_PATH := $(call my-dir)
+ 
+-##### For Google SUPPLICANT #####
++##### MTK private driver command shim #####
++# This makefile only builds lib_driver_cmd_mt66xx.  The wpa_supplicant and
++# hostapd binaries themselves are the AOSP external/wpa_supplicant_8 HIDL
++# build; there is no MTK wpa_supplicant override in this device tree.
+ ifeq ($(MTKPATH),)
+-    $(warning build BASIC wpa_supplicant)
+     WPA_SUPPL_DIR = external/wpa_supplicant_8
+     WPA_SRC_FILE :=
+ 
+diff --git a/rootdir/init.mt6735.rc b/rootdir/init.mt6735.rc
+index 6c356cf..babe022 100644
+--- a/rootdir/init.mt6735.rc
++++ b/rootdir/init.mt6735.rc
+@@ -906,16 +906,14 @@ service pq /system/bin/pq
+     user system
+     group system graphics
+ 
+-service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
+-    -iwlan0 -Dnl80211 -c/data/misc/wifi/wpa_supplicant.conf \
+-    -I/vendor/etc/wifi/wpa_supplicant_overlay.conf -N \
+-    -ip2p0 -Dnl80211 -c/data/misc/wifi/p2p_supplicant.conf -e/data/misc/wifi/entropy.bin -dd \
+-    -I/vendor/etc/wifi/p2p_supplicant_overlay.conf \
+-    -O/data/misc/wifi/sockets -g@android:wpa_wlan0
+-    #   we will start as root and wpa_supplicant will switch to user wifi
+-    #   after setting up the capabilities required for WEXT
+-    #   user wifi
+-    #   group wifi inet keystore
++# AOSP external/wpa_supplicant_8 HIDL supplicant.  wificond starts this
++# service and adds wlan0 through ISupplicant; do not pre-add interfaces or
++# pass a legacy -c config here.  logwrapper sends stderr to logcat.
++service wpa_supplicant /system/bin/logwrapper /vendor/bin/hw/wpa_supplicant \
++    -O/data/vendor/wifi/wpa/sockets -dd \
++    -g@android:wpa_wlan0
++    interface android.hardware.wifi.supplicant@1.0::ISupplicant default
++    interface android.hardware.wifi.supplicant@1.1::ISupplicant default
+     class main
+     socket wpa_wlan0 dgram 660 wifi wifi
+     disabled
+diff --git a/rootdir/init.wifi.rc b/rootdir/init.wifi.rc
+index 998fe96..bf4c464 100644
+--- a/rootdir/init.wifi.rc
++++ b/rootdir/init.wifi.rc
+@@ -7,6 +7,11 @@ on post-fs-data
+     chmod 0660 /data/misc/wifi/p2p_supplicant.conf
+     chown system wifi /data/misc/wifi/p2p_supplicant.conf
+     mkdir /data/misc/wifi/sockets 0770 wifi wifi
++    # Pie HIDL supplicant uses /data/vendor/wifi/wpa for its config and
++    # sockets.  The legacy /data/misc/wifi path is migrated on first use.
++    mkdir /data/vendor/wifi 0770 wifi wifi
++    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
++    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+     mkdir /data/misc/wifi/log/ 0770 wifi system
+     mkdir /data/misc/dhcp 0775 dhcp dhcp
+     chown dhcp dhcp /data/misc/dhcp
