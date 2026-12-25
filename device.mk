@@ -380,3 +380,8 @@ PRODUCT_PACKAGES += \
 # The base tree ships WebView as a Git LFS pointer; install WebView separately
 # after the first boot (Google System WebView 138.0.7204.181, 32-bit ARM).
 PRODUCT_PACKAGES := $(filter-out webview,$(PRODUCT_PACKAGES))
+
+# Build-29 (v1.1): append the project version after the device name
+# so the ZIP is lineage-16.0-YYYYMMDD-UNOFFICIAL-grandpplteser-v1.1.zip
+LINEAGE_DEVICE_VERSION_SUFFIX := -v1.1
+
