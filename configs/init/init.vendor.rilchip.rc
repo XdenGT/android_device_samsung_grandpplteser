@@ -3,10 +3,16 @@
 # IMPORTANT: Do not create world writable files or directories.
 # This is a common source of Android security bugs.
 #
-service ril-daemon /vendor/bin/hw/rild -l ${rild.libpath}
+# init does not split property expansions; pass the CCCI AT channel explicitly.
+service ril-daemon /vendor/bin/hw/rild -l ${rild.libpath} -- -d /dev/ttyC0
     class main
     user radio
     group radio cache inet misc audio log system readproc wakelock oem_5432 net_admin net_raw
+    capabilities CHOWN SETUID SETGID
+    disabled
+
+on property:mtk.md1.status=ready
+    start ril-daemon
 
 # APN HACK
 on post-fs-data
