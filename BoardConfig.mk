@@ -187,6 +187,8 @@ BOARD_MODEM_TYPE := tss310
 # BOARD_PROVIDES_LIBRIL := true
 BOARD_NEEDS_ROAMING_PROTOCOL_FIELD := true
 BOARD_NEEDS_IMS_TYPE_FIELD := true
+# The device provides the only ril-daemon init service in init.vendor.rilchip.rc.
+TARGET_PROVIDES_RIL_RC := true
 
 # Power HAL
 TARGET_POWERHAL_VARIANT := mtk

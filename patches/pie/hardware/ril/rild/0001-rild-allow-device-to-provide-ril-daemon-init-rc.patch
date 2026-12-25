@@ -1,0 +1,38 @@
+From cd34d460ca5ed103180fcddfe36eaffdb9c02737 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 09:06:15 +0300
+Subject: [PATCH] rild: allow device to provide ril-daemon init rc
+
+Honor TARGET_PROVIDES_RIL_RC so the device init.vendor.rilchip.rc is the only ril-daemon definition. This drops the duplicate AOSP rild.legacy.rc from /vendor/etc/init.
+
+Change-Id: I073e79f209ed9aea5eab04a8fc5b51a390eb45fb
+---
+ rild/Android.mk | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/rild/Android.mk b/rild/Android.mk
+index cc51332..89439c3 100644
+--- a/rild/Android.mk
++++ b/rild/Android.mk
+@@ -30,11 +30,17 @@ LOCAL_MODULE_RELATIVE_PATH := hw
+ LOCAL_PROPRIETARY_MODULE := true
+ LOCAL_MODULE:= rild
+ ifeq ($(PRODUCT_COMPATIBLE_PROPERTY),true)
+-LOCAL_INIT_RC := rild.rc
+ LOCAL_CFLAGS += -DPRODUCT_COMPATIBLE_PROPERTY
++endif
++# The device tree provides its own ril-daemon service (init.vendor.rilchip.rc),
++# so do not install the AOSP rild.legacy.rc/rild.rc duplicate.
++ifneq ($(TARGET_PROVIDES_RIL_RC),true)
++ifeq ($(PRODUCT_COMPATIBLE_PROPERTY),true)
++LOCAL_INIT_RC := rild.rc
+ else
+ LOCAL_INIT_RC := rild.legacy.rc
+ endif
++endif
+ 
+ include $(BUILD_EXECUTABLE)
+ 
+-- 
+2.25.1
+
