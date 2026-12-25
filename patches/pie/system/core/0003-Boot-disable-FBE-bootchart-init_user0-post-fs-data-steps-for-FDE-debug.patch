@@ -1,0 +1,48 @@
+From 38afcca7f952b9ee4ea6651b9a7e8a1ae58ae7e8 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 09:56:12 +0300
+Subject: [PATCH 3/3] Boot: disable FBE/bootchart/init_user0 post-fs-data steps
+ for FDE debug
+
+The device is FDE (encryptable=footer). Disable installkey, bootchart, and init_user0 in the AOSP post-fs-data action to isolate the post-fs-data crash; these are FBE/optional on this device.
+
+Change-Id: I9a23d4d96b49d03a87a6fb751f83154dff695ff7
+---
+ rootdir/init.rc | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/rootdir/init.rc b/rootdir/init.rc
+index 4a8a60a96..bb27d33d8 100644
+--- a/rootdir/init.rc
++++ b/rootdir/init.rc
+@@ -395,12 +395,14 @@ on post-fs-data
+ 
+     # Make sure we have the device encryption key.
+     start vold
+-    installkey /data
++    # Build-22 (FDE debug): installkey is for FBE; disabled.
++    # installkey /data
+ 
+     # Start bootcharting as soon as possible after the data partition is
+     # mounted to collect more data.
+-    mkdir /data/bootchart 0755 shell shell
+-    bootchart start
++    # Build-22 (FDE debug): bootchart is optional; disabled.
++    # mkdir /data/bootchart 0755 shell shell
++    # bootchart start
+ 
+     # Avoid predictable entropy pool. Carry over entropy from previous boot.
+     copy /data/system/entropy.dat /dev/urandom
+@@ -546,7 +548,8 @@ on post-fs-data
+     mkdir /data/cache/backup_stage 0700 system system
+     mkdir /data/cache/backup 0700 system system
+ 
+-    init_user0
++    # Build-22 (FDE debug): init_user0 is for FBE; disabled.
++    # init_user0
+ 
+     # Set SELinux security contexts on upgrade or policy update.
+     restorecon --recursive --skip-ce /data
+-- 
+2.25.1
+

@@ -105,8 +105,6 @@ on init
     chmod 0600 /proc/reset_reason
 
 on post-fs
-    # Build-21: trigger deferred initcalls.
-    exec -- /system/bin/sh -c "cat /proc/deferred_initcalls"
 
 on post-fs-data
     
