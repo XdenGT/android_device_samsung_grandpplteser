@@ -1,0 +1,35 @@
+diff --git a/configs/manifest.xml b/configs/manifest.xml
+index 378cfc5..e01c820 100644
+--- a/configs/manifest.xml
++++ b/configs/manifest.xml
+@@ -38,15 +38,6 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.gatekeeper</name>
+-        <transport>hwbinder</transport>
+-        <version>1.0</version>
+-        <interface>
+-            <name>IGatekeeper</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl">
+         <name>android.hardware.graphics.allocator</name>
+         <transport>hwbinder</transport>
+diff --git a/device.mk b/device.mk
+index 852d1d3..d20a1b4 100644
+--- a/device.mk
++++ b/device.mk
+@@ -308,9 +308,7 @@ PRODUCT_COPY_FILES += \
+ # Keymaster / Gatekeeper
+ PRODUCT_PACKAGES += \
+ 	android.hardware.keymaster@3.0-impl \
+-	android.hardware.keymaster@3.0-service \
+-	android.hardware.gatekeeper@1.0-impl \
+-	android.hardware.gatekeeper@1.0-service
++	android.hardware.keymaster@3.0-service
+ 
+ # Memtrack
+ PRODUCT_PACKAGES += android.hardware.memtrack@1.0-impl

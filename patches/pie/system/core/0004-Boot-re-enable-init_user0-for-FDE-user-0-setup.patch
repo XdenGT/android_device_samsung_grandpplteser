@@ -1,0 +1,29 @@
+From 4c4f49cbcbc2d6493283fa71aa22f2300e0d969b Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 14:10:15 +0300
+Subject: [PATCH] Boot: re-enable init_user0 for FDE user 0 setup
+
+init_user0 creates /data/user_de/0 on FDE devices. It was disabled during the Build-22 post-fs-data debug; without it PackageManager/installd fail with code 2 and the boot animation never completes. Keep installkey and bootchart disabled.
+
+Change-Id: I3431c962eaf90166439b7763b117e500f0a41e55
+---
+ rootdir/init.rc | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/rootdir/init.rc b/rootdir/init.rc
+index bb27d33d8..0c662004f 100644
+--- a/rootdir/init.rc
++++ b/rootdir/init.rc
+@@ -548,8 +548,7 @@ on post-fs-data
+     mkdir /data/cache/backup_stage 0700 system system
+     mkdir /data/cache/backup 0700 system system
+ 
+-    # Build-22 (FDE debug): init_user0 is for FBE; disabled.
+-    # init_user0
++    init_user0
+ 
+     # Set SELinux security contexts on upgrade or policy update.
+     restorecon --recursive --skip-ce /data
+-- 
+2.25.1
+
