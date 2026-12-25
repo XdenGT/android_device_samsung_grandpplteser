@@ -80,8 +80,21 @@ static const device_variant variants[] = {
  *
  * This is intentionally kept compatible with the implementation
  * already used by this LineageOS 15.1 device tree.
+ *
+ * __system_property_update() cannot safely update a "long" property
+ * (a property whose value is >= PROP_VALUE_MAX): it overwrites the
+ * out-of-line value offset while leaving the long-property flag set,
+ * so later readers follow a bogus pointer.  Leave such properties
+ * alone; the value from build.prop is already valid.
  */
 static void property_override(const char* prop, const char* value) {
+	std::string current = GetProperty(prop, "");
+
+	if (current.size() >= PROP_VALUE_MAX || strlen(value) >= PROP_VALUE_MAX) {
+		LOG(WARNING) << "Skipping override of long property '" << prop << "'";
+		return;
+	}
+
 	prop_info* pi;
 
 	pi = const_cast<prop_info*>(__system_property_find(prop));
