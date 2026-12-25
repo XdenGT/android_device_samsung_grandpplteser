@@ -7,6 +7,11 @@ on post-fs-data
     chmod 0660 /data/misc/wifi/p2p_supplicant.conf
     chown system wifi /data/misc/wifi/p2p_supplicant.conf
     mkdir /data/misc/wifi/sockets 0770 wifi wifi
+    # Pie HIDL supplicant uses /data/vendor/wifi/wpa for its config and
+    # sockets.  The legacy /data/misc/wifi path is migrated on first use.
+    mkdir /data/vendor/wifi 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
     mkdir /data/misc/wifi/log/ 0770 wifi system
     mkdir /data/misc/dhcp 0775 dhcp dhcp
     chown dhcp dhcp /data/misc/dhcp

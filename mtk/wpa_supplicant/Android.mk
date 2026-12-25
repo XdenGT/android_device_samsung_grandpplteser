@@ -15,9 +15,11 @@
 #
 LOCAL_PATH := $(call my-dir)
 
-##### For Google SUPPLICANT #####
+##### MTK private driver command shim #####
+# This makefile only builds lib_driver_cmd_mt66xx.  The wpa_supplicant and
+# hostapd binaries themselves are the AOSP external/wpa_supplicant_8 HIDL
+# build; there is no MTK wpa_supplicant override in this device tree.
 ifeq ($(MTKPATH),)
-    $(warning build BASIC wpa_supplicant)
     WPA_SUPPL_DIR = external/wpa_supplicant_8
     WPA_SRC_FILE :=
 
