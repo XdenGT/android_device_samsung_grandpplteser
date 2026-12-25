@@ -65,6 +65,8 @@
 
 # add the read write right of ttyUSB*
 /dev/bus/usb/*     	  0660   root       usb
+# FunctionFS adb endpoints (Pie adbd); match the FunctionFS mount uid/gid.
+/dev/usb-ffs/adb/ep*  0660   shell      shell
 /dev/ttyUSB0              0660   radio      radio
 /dev/ttyUSB1              0660   radio      radio
 /dev/ttyUSB2              0660   radio      radio
