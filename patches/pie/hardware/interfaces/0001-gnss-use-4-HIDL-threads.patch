@@ -1,0 +1,28 @@
+From 0bc11c554c76c118dd12560d646623fb780e513f Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:02:30 +0300
+Subject: [PATCH] gnss: use 4 HIDL threads to avoid single-thread HAL deadlock
+
+Change-Id: I5e49f7a415ff8d8a1711fb5b8ae95378fe55424b
+---
+ gnss/1.0/default/service.cpp | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/gnss/1.0/default/service.cpp b/gnss/1.0/default/service.cpp
+index 0704e7f5..5fb1da99 100644
+--- a/gnss/1.0/default/service.cpp
++++ b/gnss/1.0/default/service.cpp
+@@ -13,5 +13,9 @@ int main() {
+     // The GNSS HAL may communicate to other vendor components via
+     // /dev/vndbinder
+     android::ProcessState::initWithDriver("/dev/vndbinder");
+-    return defaultPassthroughServiceImplementation<IGnss>();
++    // The legacy MTK GPS HAL can block inside a HIDL call while waiting for
++    // the modem. A single HIDL thread then makes interfaceChain()/debug()
++    // time out and blocks system_server (watchdog bootloop). Keep a few
++    // threads so the service stays responsive while one HAL call blocks.
++    return defaultPassthroughServiceImplementation<IGnss>("default", 4);
+ }
+-- 
+2.25.1
+
