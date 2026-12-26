@@ -1,0 +1,27 @@
+From 2f16e0a3b0e7beef24d964ce61065c75ce82712a Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 16:25:34 +0300
+Subject: [PATCH] Snap: serialize setParameters to avoid lost ConditionVariable
+ wakeup
+
+Change-Id: I69367018e9212e00dc63c7b2c57985ddfbf70be9
+---
+ src/com/android/camera/AndroidCameraManagerImpl.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/com/android/camera/AndroidCameraManagerImpl.java b/src/com/android/camera/AndroidCameraManagerImpl.java
+index 414ff8101..043514316 100644
+--- a/src/com/android/camera/AndroidCameraManagerImpl.java
++++ b/src/com/android/camera/AndroidCameraManagerImpl.java
+@@ -656,7 +656,7 @@ class AndroidCameraManagerImpl implements CameraManager {
+         }
+ 
+         @Override
+-        public void setParameters(Parameters params) {
++        public synchronized void setParameters(Parameters params) {
+             if (params == null) {
+                 Log.v(TAG, "null parameters in setParameters()");
+                 return;
+-- 
+2.25.1
+
