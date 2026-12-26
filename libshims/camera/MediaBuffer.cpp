@@ -16,7 +16,9 @@
 
 #include <ui/GraphicBuffer.h>
 #include <gui/BufferQueue.h>
+#include <gui/BufferItemConsumer.h>
 #include <media/stagefright/MediaBuffer.h>
+#include <utils/String8.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -91,4 +93,11 @@ extern "C" {
         _ZN7android18BufferItemConsumerC2ERKNS_2spINS_22IGraphicBufferConsumerEEEyib(consumer, static_cast<uint64_t>(consumerUsage), bufferCount, controlledByApp);
     }
 #endif
+}
+
+// Pie removed BufferItemConsumer::setName; legacy libmmsdkservice.feature.so
+// still calls it. ConsumerBase::setName still exists and has the same effect.
+extern "C" void _ZN7android18BufferItemConsumer7setNameERKNS_7String8E(
+        android::BufferItemConsumer* self, const android::String8& name) {
+    static_cast<android::ConsumerBase*>(self)->setName(name);
 }
