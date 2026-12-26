@@ -1,0 +1,57 @@
+From e1f24ec8fb264d126a2aea829b23d01c8c765c34 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:17:21 +0300
+Subject: [PATCH] gnss: avoid blocking HAL geofencing extension lookup
+
+Change-Id: Icc7905fe80a0903c38066ca2214b3fb2df082081
+---
+ gnss/1.0/default/Gnss.cpp | 20 +++++++-------------
+ gnss/1.0/default/Gnss.h   |  1 -
+ 2 files changed, 7 insertions(+), 14 deletions(-)
+
+diff --git a/gnss/1.0/default/Gnss.cpp b/gnss/1.0/default/Gnss.cpp
+index 32c131c8..1b085c89 100644
+--- a/gnss/1.0/default/Gnss.cpp
++++ b/gnss/1.0/default/Gnss.cpp
+@@ -542,19 +542,13 @@ Return<sp<IGnssGeofencing>> Gnss::getExtensionGnssGeofencing()  {
+         return nullptr;
+     }
+ 
+-    if (mGnssGeofencingIface == nullptr) {
+-        const GpsGeofencingInterface* gpsGeofencingIface =
+-                static_cast<const GpsGeofencingInterface*>(
+-                        mGnssIface->get_extension(GPS_GEOFENCING_INTERFACE));
+-
+-        if (gpsGeofencingIface == nullptr) {
+-            ALOGE("%s: GnssGeofencing interface not implemented by HAL", __func__);
+-        } else {
+-            mGnssGeofencingIface = new GnssGeofencing(gpsGeofencingIface);
+-        }
+-    }
+-
+-    return mGnssGeofencingIface;
++    // The legacy MTK GPS HAL can block inside get_extension() while the
++    // modem/GPS engine is busy. system_server calls this synchronously from
++    // its main thread via GnssGeofenceProvider; a blocking HAL call triggers
++    // the watchdog and bootloops. The MTK HAL does not implement geofencing,
++    // so return nullptr without touching the HAL.
++    ALOGI("%s: GnssGeofencing interface not implemented by HAL", __func__);
++    return nullptr;
+ }
+ 
+ Return<sp<IAGnss>> Gnss::getExtensionAGnss()  {
+diff --git a/gnss/1.0/default/Gnss.h b/gnss/1.0/default/Gnss.h
+index faf903c1..ffb2d207 100644
+--- a/gnss/1.0/default/Gnss.h
++++ b/gnss/1.0/default/Gnss.h
+@@ -153,7 +153,6 @@ class Gnss : public IGnss {
+ 
+     sp<GnssXtra> mGnssXtraIface = nullptr;
+     sp<AGnssRil> mGnssRil = nullptr;
+-    sp<GnssGeofencing> mGnssGeofencingIface = nullptr;
+     sp<AGnss> mAGnssIface = nullptr;
+     sp<GnssNi> mGnssNi = nullptr;
+     sp<GnssMeasurement> mGnssMeasurement = nullptr;
+-- 
+2.25.1
+
