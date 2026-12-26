@@ -1,0 +1,37 @@
+From ab6853e8d957b8aeea692c87f76736594394c827 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 16:57:44 +0300
+Subject: [PATCH] Snap: signal setParameters waiters even when camera is gone
+
+Change-Id: I21fb374b16c1348a982f3c6f50d6e7f4fedbf886
+---
+ src/com/android/camera/AndroidCameraManagerImpl.java | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/src/com/android/camera/AndroidCameraManagerImpl.java b/src/com/android/camera/AndroidCameraManagerImpl.java
+index 043514316..036c914bb 100644
+--- a/src/com/android/camera/AndroidCameraManagerImpl.java
++++ b/src/com/android/camera/AndroidCameraManagerImpl.java
+@@ -439,13 +439,13 @@ class AndroidCameraManagerImpl implements CameraManager {
+                         throw new RuntimeException("Invalid CameraProxy message=" + msg.what);
+                 }
+             } catch (RuntimeException e) {
++                if (msg.what == SET_PARAMETERS) {
++                    mParametersIsDirty = false;
++                    Log.e(TAG, "Fail to set parameters");
++                    mSig.open();
++                    return;
++                }
+                 if (msg.what != RELEASE && mCamera != null) {
+-                    if (msg.what == SET_PARAMETERS) {
+-                        mParametersIsDirty = false;
+-                        Log.e(TAG,"Fail to set parameters");
+-                        mSig.open();
+-                        return;
+-                    }
+                     try {
+                         mCamera.release();
+                     } catch (Exception ex) {
+-- 
+2.25.1
+
