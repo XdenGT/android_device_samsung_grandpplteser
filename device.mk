@@ -219,7 +219,7 @@ PRODUCT_PACKAGES += \
 	libshim_audio \
 	libshim_ifc \
 	libshim_mmsdk \
-	libskia_stub
+	libskia
 
 # Platform
 PRODUCT_PACKAGES += \
