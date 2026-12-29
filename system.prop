@@ -220,6 +220,7 @@ debug.hwui.use_buffer_age=false
 # Pie SurfaceFlinger: latch unsignaled buffers and disable backpressure.
 debug.sf.latch_unsignaled=1
 debug.sf.disable_backpressure=1
+debug.sf.disable_hwc=1
 
 ro.surface_flinger.max_frame_buffer_acquired_buffers=3
 

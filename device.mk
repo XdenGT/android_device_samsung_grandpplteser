@@ -386,7 +386,7 @@ PRODUCT_PACKAGES += \
 # after the first boot (Google System WebView 138.0.7204.181, 32-bit ARM).
 PRODUCT_PACKAGES := $(filter-out webview,$(PRODUCT_PACKAGES))
 
-# Build-31 (v1.3): append the project version after the device name
-# so the ZIP is lineage-16.0-YYYYMMDD-UNOFFICIAL-grandpplteser-v1.3.zip
-LINEAGE_DEVICE_VERSION_SUFFIX := -v1.3
+# Build-32 (v1.4): append the project version after the device name
+# so the ZIP is lineage-16.0-YYYYMMDD-UNOFFICIAL-grandpplteser-v1.4.zip
+LINEAGE_DEVICE_VERSION_SUFFIX := -v1.4
 
