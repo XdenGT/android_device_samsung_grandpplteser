@@ -59,8 +59,14 @@ PRODUCT_SHIPPING_API_LEVEL := 23
 # Process SDK version overrides for legacy blobs
 TARGET_PROCESS_SDK_VERSION_OVERRIDE += \
     /system/bin/cameraserver=22 \
-    /system/bin/mediaserver=22
-# If needed, add: /system/bin/audioserver=22 /system/bin/rild=22
+    /system/bin/mediaserver=22 \
+    /system/vendor/bin/hw/rild=27 \
+    /vendor/bin/hw/rild=27
+# rild: libsec-ril.so uses uninitialized mutex attrs; SDK < 28 avoids the
+# Pie bionic PI-mutex path (bionic/libc/bionic/pthread_mutex.cpp:529).
+# Linker matches readlink(/proc/self/exe); on this non-Treble build the
+# resolved path is /system/vendor/bin/hw/rild, /vendor entry is kept too.
+# If needed, add: /system/bin/audioserver=22
 
 # Liblight
 TARGET_PROVIDES_LIBLIGHT := true
