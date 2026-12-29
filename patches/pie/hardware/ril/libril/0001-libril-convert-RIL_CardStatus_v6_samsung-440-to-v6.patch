@@ -1,0 +1,111 @@
+From e5c75fbb5d57ad7ec611f2d3a1c1b3b2ee4ba60a Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 16:41:55 +0300
+Subject: [PATCH] libril: convert RIL_CardStatus_v6_samsung (440) to v6
+
+Change-Id: Ie1834d79464b31334292ae6ff96723d3e082edd6
+---
+ libril/ril_service.cpp | 80 +++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 79 insertions(+), 1 deletion(-)
+
+diff --git a/libril/ril_service.cpp b/libril/ril_service.cpp
+index 1bff405..7924094 100644
+--- a/libril/ril_service.cpp
++++ b/libril/ril_service.cpp
+@@ -49,6 +49,45 @@ using android::RequestInfo;
+ using android::requestToString;
+ using android::sp;
+ 
++namespace {
++
++// Samsung libsec-ril.so returns a v6 header followed by Samsung-extended
++// RIL_AppStatus entries (5 extra retry counters).  The 440-byte response is
++// rejected by the stock sizeof(RIL_CardStatus_v6) check; convert it below.
++struct RIL_AppStatus_samsung {
++    RIL_AppType      app_type;
++    RIL_AppState     app_state;
++    RIL_PersoSubstate perso_substate;
++    char             *aid_ptr;
++    char             *app_label_ptr;
++    int              pin1_replaced;
++    RIL_PinState     pin1;
++    RIL_PinState     pin2;
++    // Shim names these foo1..foo5; layout is identical.
++    int              pin1_num_retries;
++    int              puk1_num_retries;
++    int              pin2_num_retries;
++    int              puk2_num_retries;
++    int              perso_unblock_retries;
++};
++
++struct RIL_CardStatus_v6_samsung {
++    RIL_CardState card_state;
++    RIL_PinState  universal_pin_state;
++    int           gsm_umts_subscription_app_index;
++    int           cdma_subscription_app_index;
++    int           ims_subscription_app_index;
++    int           num_applications;
++    RIL_AppStatus_samsung applications[RIL_CARD_MAX_APPS];
++};
++
++static_assert(sizeof(RIL_AppStatus_samsung) == 52,
++        "Samsung RIL_AppStatus must be 52 bytes");
++static_assert(sizeof(RIL_CardStatus_v6_samsung) == 440,
++        "Samsung RIL_CardStatus_v6 must be 440 bytes");
++
++}  // namespace
++
+ #define BOOL_TO_INT(x) (x ? 1 : 0)
+ #define ATOI_NULL_HANDLED(x) (x ? atoi(x) : -1)
+ #define ATOI_NULL_HANDLED_DEF(x, defaultVal) (x ? atoi(x) : defaultVal)
+@@ -3008,7 +3047,46 @@ int radio::getIccCardStatusResponse(int slotId,
+         populateResponseInfo(responseInfo, serial, responseType, e);
+         CardStatus cardStatus = {};
+         RIL_CardStatus_v6 *p_cur = ((RIL_CardStatus_v6 *) response);
+-        if (response == NULL || responseLen != sizeof(RIL_CardStatus_v6)
++        RIL_CardStatus_v6 converted = {};
++        size_t effectiveLen = responseLen;
++
++        if (response != NULL && responseLen == sizeof(RIL_CardStatus_v6_samsung)) {
++            const RIL_CardStatus_v6_samsung *s =
++                    (const RIL_CardStatus_v6_samsung *) response;
++            memset(&converted, 0, sizeof(converted));
++            converted.card_state = s->card_state;
++            converted.universal_pin_state = s->universal_pin_state;
++            converted.gsm_umts_subscription_app_index =
++                    s->gsm_umts_subscription_app_index;
++            converted.cdma_subscription_app_index =
++                    s->cdma_subscription_app_index;
++            converted.ims_subscription_app_index =
++                    s->ims_subscription_app_index;
++            int n = s->num_applications;
++            if (n < 0) n = 0;
++            if (n > RIL_CARD_MAX_APPS) n = RIL_CARD_MAX_APPS;
++            converted.num_applications = n;
++            for (int i = 0; i < n; i++) {
++                memcpy(&converted.applications[i], &s->applications[i],
++                        sizeof(RIL_AppStatus));
++            }
++            if (converted.ims_subscription_app_index < -1 ||
++                    converted.ims_subscription_app_index >=
++                            converted.num_applications) {
++                converted.ims_subscription_app_index = -1;
++            }
++            p_cur = &converted;
++            effectiveLen = sizeof(RIL_CardStatus_v6);
++            RLOGI("getIccCardStatusResponse: converted v6_samsung(440): "
++                    "card_state=%d num_apps=%d gsm=%d cdma=%d ims=%d orig_ims=%d",
++                    converted.card_state, converted.num_applications,
++                    converted.gsm_umts_subscription_app_index,
++                    converted.cdma_subscription_app_index,
++                    converted.ims_subscription_app_index,
++                    s->ims_subscription_app_index);
++        }
++
++        if (response == NULL || effectiveLen != sizeof(RIL_CardStatus_v6)
+                 || p_cur->gsm_umts_subscription_app_index >= p_cur->num_applications
+                 || p_cur->cdma_subscription_app_index >= p_cur->num_applications
+                 || p_cur->ims_subscription_app_index >= p_cur->num_applications) {
+-- 
+2.25.1
+
