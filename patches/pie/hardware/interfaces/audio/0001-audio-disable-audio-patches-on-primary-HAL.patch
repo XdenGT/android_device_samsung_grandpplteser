@@ -1,0 +1,59 @@
+From 92c950dfaf7f1f99e7b1db594c24222ba4018a02 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 23:51:36 +0300
+Subject: [PATCH] audio: disable audio patches on primary HAL to force legacy
+ routing fallback
+
+The legacy MTK audio HAL predates the AOSP Pie audio_port_config layout (216 vs 212 bytes), so createAudioPatch() fails with -22. Report no patch support on the primary HIDL device so AudioFlinger takes the legacy setParameters(routing=...) path that CM13 relied on.
+
+Change-Id: Iedf6d63e551d5a9b71314e90dfd0efa8b9a7decb
+---
+ .../all-versions/default/PrimaryDevice.impl.h  | 18 +++++++++++++-----
+ 1 file changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/audio/core/all-versions/default/include/core/all-versions/default/PrimaryDevice.impl.h b/audio/core/all-versions/default/include/core/all-versions/default/PrimaryDevice.impl.h
+index f269dd4f..e70125aa 100644
+--- a/audio/core/all-versions/default/include/core/all-versions/default/PrimaryDevice.impl.h
++++ b/audio/core/all-versions/default/include/core/all-versions/default/PrimaryDevice.impl.h
+@@ -95,25 +95,33 @@ Return<void> PrimaryDevice::openInputStream(int32_t ioHandle, const DeviceAddres
+ #endif
+ 
+ Return<bool> PrimaryDevice::supportsAudioPatches() {
+-    return mDevice->supportsAudioPatches();
++    // The legacy MTK audio HAL predates the AOSP Pie audio_port_config layout;
++    // force the framework's legacy setParameters("routing=...") fallback path.
++    return false;
+ }
+ 
+ Return<void> PrimaryDevice::createAudioPatch(const hidl_vec<AudioPortConfig>& sources,
+                                              const hidl_vec<AudioPortConfig>& sinks,
+                                              createAudioPatch_cb _hidl_cb) {
+-    return mDevice->createAudioPatch(sources, sinks, _hidl_cb);
++    (void)sources;
++    (void)sinks;
++    _hidl_cb(Result::NOT_SUPPORTED, 0);
++    return Void();
+ }
+ 
+ Return<Result> PrimaryDevice::releaseAudioPatch(int32_t patch) {
+-    return mDevice->releaseAudioPatch(patch);
++    (void)patch;
++    return Result::NOT_SUPPORTED;
+ }
+ 
+ Return<void> PrimaryDevice::getAudioPort(const AudioPort& port, getAudioPort_cb _hidl_cb) {
+-    return mDevice->getAudioPort(port, _hidl_cb);
++    _hidl_cb(Result::NOT_SUPPORTED, port);
++    return Void();
+ }
+ 
+ Return<Result> PrimaryDevice::setAudioPortConfig(const AudioPortConfig& config) {
+-    return mDevice->setAudioPortConfig(config);
++    (void)config;
++    return Result::NOT_SUPPORTED;
+ }
+ 
+ Return<Result> PrimaryDevice::setScreenState(bool turnedOn) {
+-- 
+2.25.1
+
