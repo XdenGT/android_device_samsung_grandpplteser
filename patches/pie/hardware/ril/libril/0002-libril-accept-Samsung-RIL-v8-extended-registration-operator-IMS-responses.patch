@@ -1,0 +1,105 @@
+From 3dca37cff788275ad2da293a443f7b8424202b10 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:40:30 +0300
+Subject: [PATCH] libril: accept Samsung RIL v8 extended
+ registration/operator/IMS responses
+
+Samsung libsec-ril.so (RIL version 8) appends vendor fields to the
+OPERATOR, VOICE_REGISTRATION_STATE, DATA_REGISTRATION_STATE and
+IMS_REGISTRATION_STATE string/int arrays. Accept the extended lengths
+(4, 20, 14 and 7 respectively) while keeping the existing AOSP
+mappings for the leading fields, and log the temporary raw values for
+v1.7 verification.
+
+Change-Id: I53515814fc18f8aee64758192f365de9f87c89db
+---
+ libril/ril_service.cpp | 35 +++++++++++++++++++++++++++++++----
+ 1 file changed, 31 insertions(+), 4 deletions(-)
+
+diff --git a/libril/ril_service.cpp b/libril/ril_service.cpp
+index 7924094..65f7c03 100644
+--- a/libril/ril_service.cpp
++++ b/libril/ril_service.cpp
+@@ -3876,11 +3876,18 @@ int radio::getVoiceRegistrationStateResponse(int slotId,
+                RLOGE("getVoiceRegistrationStateResponse Invalid response: NULL");
+                if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+         } else if (s_vendorFunctions->version <= 14) {
+-            if (numStrings != 15) {
++            if (numStrings != 15 && numStrings != 20) {
+                 RLOGE("getVoiceRegistrationStateResponse Invalid response: NULL");
+                 if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+             } else {
+                 char **resp = (char **) response;
++                RLOGI("getVoiceReg: numStrings=%d [0]=%s [3]=%s [7]=%s [10]=%s [13]=%s",
++                      numStrings,
++                      (numStrings > 0 && resp[0] != NULL) ? resp[0] : "(null)",
++                      (numStrings > 3 && resp[3] != NULL) ? resp[3] : "(null)",
++                      (numStrings > 7 && resp[7] != NULL) ? resp[7] : "(null)",
++                      (numStrings > 10 && resp[10] != NULL) ? resp[10] : "(null)",
++                      (numStrings > 13 && resp[13] != NULL) ? resp[13] : "(null)");
+                 voiceRegResponse.regState = (RegState) ATOI_NULL_HANDLED_DEF(resp[0], 4);
+                 voiceRegResponse.rat = ATOI_NULL_HANDLED(resp[3]);
+                 voiceRegResponse.cssSupported = ATOI_NULL_HANDLED_DEF(resp[7], 0);
+@@ -3939,11 +3946,18 @@ int radio::getDataRegistrationStateResponse(int slotId,
+             if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+         } else if (s_vendorFunctions->version <= 14) {
+             int numStrings = responseLen / sizeof(char *);
+-            if ((numStrings != 6) && (numStrings != 11)) {
++            if ((numStrings != 6) && (numStrings != 11) && (numStrings != 14)) {
+                 RLOGE("getDataRegistrationStateResponse Invalid response: NULL");
+                 if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+             } else {
+                 char **resp = (char **) response;
++                RLOGI("getDataReg: numStrings=%d [0]=%s [3]=%s [5]=%s [6]=%s [10]=%s",
++                      numStrings,
++                      (numStrings > 0 && resp[0] != NULL) ? resp[0] : "(null)",
++                      (numStrings > 3 && resp[3] != NULL) ? resp[3] : "(null)",
++                      (numStrings > 5 && resp[5] != NULL) ? resp[5] : "(null)",
++                      (numStrings > 6 && resp[6] != NULL) ? resp[6] : "(null)",
++                      (numStrings > 10 && resp[10] != NULL) ? resp[10] : "(null)");
+                 dataRegResponse.regState = (RegState) ATOI_NULL_HANDLED_DEF(resp[0], 4);
+                 dataRegResponse.rat =  ATOI_NULL_HANDLED_DEF(resp[3], 0);
+                 dataRegResponse.reasonDataDenied =  ATOI_NULL_HANDLED(resp[4]);
+@@ -3993,12 +4007,18 @@ int radio::getOperatorResponse(int slotId,
+         hidl_string shortName;
+         hidl_string numeric;
+         int numStrings = responseLen / sizeof(char *);
+-        if (response == NULL || numStrings != 3) {
++        if (response == NULL || (numStrings != 3 && numStrings != 4)) {
+             RLOGE("getOperatorResponse Invalid response: NULL");
+             if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+ 
+         } else {
+             char **resp = (char **) response;
++            RLOGI("getOperatorResponse: numStrings=%d [0]=%s [1]=%s [2]=%s [3]=%s",
++                  numStrings,
++                  (numStrings > 0 && resp[0] != NULL) ? resp[0] : "(null)",
++                  (numStrings > 1 && resp[1] != NULL) ? resp[1] : "(null)",
++                  (numStrings > 2 && resp[2] != NULL) ? resp[2] : "(null)",
++                  (numStrings > 3 && resp[3] != NULL) ? resp[3] : "(none)");
+             longName = convertCharPtrToHidlString(resp[0]);
+             shortName = convertCharPtrToHidlString(resp[1]);
+             numeric = convertCharPtrToHidlString(resp[2]);
+@@ -5992,11 +6012,18 @@ int radio::getImsRegistrationStateResponse(int slotId,
+         bool isRegistered = false;
+         int ratFamily = 0;
+         int numInts = responseLen / sizeof(int);
+-        if (response == NULL || numInts != 2) {
++        if (response == NULL || (numInts != 2 && numInts != 7)) {
+             RLOGE("getImsRegistrationStateResponse Invalid response: NULL");
+             if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+         } else {
+             int *pInt = (int *) response;
++            RLOGI("getImsReg: numInts=%d [0]=%d [1]=%d [2]=%d [3]=%d [4]=%d [5]=%d [6]=%d",
++                  numInts, pInt[0], pInt[1],
++                  (numInts > 2) ? pInt[2] : -999,
++                  (numInts > 3) ? pInt[3] : -999,
++                  (numInts > 4) ? pInt[4] : -999,
++                  (numInts > 5) ? pInt[5] : -999,
++                  (numInts > 6) ? pInt[6] : -999);
+             isRegistered = pInt[0] == 1 ? true : false;
+             ratFamily = pInt[1];
+         }
+-- 
+2.25.1
+
