@@ -1,0 +1,42 @@
+From c15723548c8a7e4c7dbc88c116ba00dc466b682d Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 15:19:22 +0300
+Subject: [PATCH] SurfaceFlinger: harden disable_hwc with
+ ro.sf.force_disable_hwc
+
+Change-Id: I55f560f7ad04b0b29cbd1f37d1846b3d452a056e
+---
+ services/surfaceflinger/SurfaceFlinger.cpp | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index cd525ec4d..43a34a397 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -344,7 +344,7 @@ SurfaceFlinger::SurfaceFlinger() : SurfaceFlinger(SkipInitialization) {
+     ALOGI_IF(!mPropagateBackpressure, "Disabling backpressure propagation");
+ 
+     property_get("debug.sf.disable_hwc", value, "0");
+-    mDebugDisableHWC = atoi(value);
++    mDebugDisableHWC = atoi(value) || property_get_bool("ro.sf.force_disable_hwc", false);
+ 
+     property_get("debug.sf.enable_hwc_vds", value, "0");
+     mUseHwcVirtualDisplays = atoi(value);
+@@ -4744,9 +4744,11 @@ status_t SurfaceFlinger::onTransact(
+             }
+             case 1008:  // toggle use of hw composer
+                 n = data.readInt32();
+-                mDebugDisableHWC = n ? 1 : 0;
+-                invalidateHwcGeometry();
+-                repaintEverything();
++                if (!property_get_bool("ro.sf.force_disable_hwc", false)) {
++                    mDebugDisableHWC = n ? 1 : 0;
++                    invalidateHwcGeometry();
++                    repaintEverything();
++                }
+                 return NO_ERROR;
+             case 1009:  // toggle use of transform hint
+                 n = data.readInt32();
+-- 
+2.25.1
+
