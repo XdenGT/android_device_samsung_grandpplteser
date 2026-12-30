@@ -28,6 +28,14 @@ on early-init
     chmod 0755 /sys/kernel/debug
     chown system /sys/kernel/debug
 
+    # tracefs creates trace_marker 0220 (root:root); WebView renderers run
+    # non-root and open() it for write. /system/etc/init/atrace.rc chmods it
+    # on late-init, but on this non-Treble device /system is mounted in
+    # on fs, so /system/etc/init is parsed after late-init was processed and
+    # that action never runs. Set the permissions right after the mount.
+    chmod 0755 /sys/kernel/debug/tracing
+    chmod 0222 /sys/kernel/debug/tracing/trace_marker
+
 on init
 
     # Support legacy paths
