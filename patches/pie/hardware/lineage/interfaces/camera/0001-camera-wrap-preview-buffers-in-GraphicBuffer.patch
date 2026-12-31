@@ -1,0 +1,147 @@
+From 902b9e48f20f68d19ee584ab99b833b13c3e6bdf Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 16:37:53 +0300
+Subject: [PATCH] camera: wrap legacy preview buffers in GraphicBuffer
+ (WRAP_HANDLE)
+
+The device builds and loads camera.device@1.0-impl-legacy and
+android.hardware.camera.provider@2.4-impl-legacy from this repo (confirmed via
+device.mk and the provider's /proc maps), not the AOSP copies in
+hardware/interfaces. The legacy fork already falls back to the open
+CameraDevice (sCameraDevice) when the MTK HAL drops the cookie, but it still
+returned a pointer to a standalone buffer_handle_t from sDequeueBuffer.
+
+MediaTek's libcam.client.so recovers an ANativeWindowBuffer by offsetting back
+from that pointer and calls incRef through it, causing SIGSEGV in
+NSDisplayClient::StreamImgBuf. Wrap each imported handle in a GraphicBuffer
+(WRAP_HANDLE, preview geometry and stride from set_buffers_geometry) and return
+&gb->handle. Link libui in the device and provider legacy modules.
+
+Change-Id: I7a59dea12a94943bb245e3cf223d740f0593eff6
+---
+ camera/device/1.0-legacy/Android.bp         |  1 +
+ camera/device/1.0-legacy/CameraDevice.cpp   | 27 +++++++++++++++++++--
+ camera/device/1.0-legacy/CameraDevice_1_0.h | 14 +++++++++++
+ camera/provider/2.4-legacy/Android.bp       |  1 +
+ 4 files changed, 41 insertions(+), 2 deletions(-)
+
+diff --git a/camera/device/1.0-legacy/Android.bp b/camera/device/1.0-legacy/Android.bp
+index 6b71a74..85ae766 100644
+--- a/camera/device/1.0-legacy/Android.bp
++++ b/camera/device/1.0-legacy/Android.bp
+@@ -21,6 +21,7 @@ cc_library_shared {
+         "libcutils",
+         "liblog",
+         "libhardware",
++        "libui",
+         "libcamera_metadata",
+     ],
+     static_libs: [
+diff --git a/camera/device/1.0-legacy/CameraDevice.cpp b/camera/device/1.0-legacy/CameraDevice.cpp
+index 7140ee8..37c6c42 100644
+--- a/camera/device/1.0-legacy/CameraDevice.cpp
++++ b/camera/device/1.0-legacy/CameraDevice.cpp
+@@ -16,6 +16,7 @@
+ 
+ #define LOG_TAG "CamDev@1.0-impl.legacy"
+ #include <hardware/camera.h>
++#include <hardware/gralloc.h>
+ #include <hardware/gralloc1.h>
+ #include <hidlmemory/mapping.h>
+ #include <log/log.h>
+@@ -144,6 +145,7 @@ void CameraDevice::CameraPreviewWindow::cleanUpCirculatingBuffers() {
+     }
+     mCirculatingBuffers.clear();
+     mBufferIdMap.clear();
++    mWrappedBuffers.clear();
+ }
+ 
+ int CameraDevice::sDequeueBuffer(struct preview_stream_ops* w,
+@@ -174,10 +176,25 @@ int CameraDevice::sDequeueBuffer(struct preview_stream_ops* w,
+                         return;
+                     } else {
+                         object->mCirculatingBuffers[bufferId] = importedBuf;
+-                        object->mBufferIdMap[&(object->mCirculatingBuffers[bufferId])] = bufferId;
++                        /*
++                         * Wrap it so the pointer handed back points into a
++                         * real ANativeWindowBuffer. WRAP_HANDLE keeps
++                         * ownership with mCirculatingBuffers / the
++                         * HandleImporter.
++                         */
++                        sp<GraphicBuffer> wrapped = new GraphicBuffer(
++                                importedBuf, GraphicBuffer::WRAP_HANDLE,
++                                object->mBufferWidth, object->mBufferHeight,
++                                static_cast<android::PixelFormat>(object->mBufferFormat),
++                                /*layerCount*/ 1,
++                                GRALLOC_USAGE_HW_CAMERA_WRITE |
++                                        GRALLOC_USAGE_HW_TEXTURE,
++                                strd);
++                        object->mWrappedBuffers[bufferId] = wrapped;
++                        object->mBufferIdMap[&(wrapped->handle)] = bufferId;
+                     }
+                 }
+-                *buffer = &(object->mCirculatingBuffers[bufferId]);
++                *buffer = &(object->mWrappedBuffers[bufferId]->handle);
+                 *stride = strd;
+             }
+         });
+@@ -228,6 +245,12 @@ int CameraDevice::sSetBuffersGeometry(struct preview_stream_ops* w,
+     }
+ 
+     object->cleanUpCirculatingBuffers();
++    {
++        Mutex::Autolock _l(object->mLock);
++        object->mBufferWidth = static_cast<uint32_t>(width);
++        object->mBufferHeight = static_cast<uint32_t>(height);
++        object->mBufferFormat = format;
++    }
+     return getStatusT(
+             object->mPreviewCallback->setBuffersGeometry(width, height, (PixelFormat) format));
+ }
+diff --git a/camera/device/1.0-legacy/CameraDevice_1_0.h b/camera/device/1.0-legacy/CameraDevice_1_0.h
+index a8879d4..6bde35f 100644
+--- a/camera/device/1.0-legacy/CameraDevice_1_0.h
++++ b/camera/device/1.0-legacy/CameraDevice_1_0.h
+@@ -22,6 +22,7 @@
+ #include "utils/SortedVector.h"
+ #include "CameraModule.h"
+ #include "HandleImporter.h"
++#include <ui/GraphicBuffer.h>
+ 
+ #include <android/hardware/camera/device/1.0/ICameraDevice.h>
+ #include <android/hidl/allocator/1.0/IAllocator.h>
+@@ -150,6 +151,19 @@ private:
+         sp<ICameraDevicePreviewCallback> mPreviewCallback = nullptr;
+         std::unordered_map<uint64_t, buffer_handle_t> mCirculatingBuffers;
+         std::unordered_map<buffer_handle_t*, uint64_t> mBufferIdMap;
++
++        // MediaTek's legacy camera1 HAL recovers the ANativeWindowBuffer
++        // from the buffer_handle_t* returned by dequeue_buffer by offsetting
++        // back from its `handle` member, which is what a real ANativeWindow
++        // does. A pointer to a standalone buffer_handle_t makes that
++        // arithmetic produce garbage and the blob then calls incRef through
++        // it (SIGSEGV in NSDisplayClient::StreamImgBuf). Wrap each imported
++        // handle in a GraphicBuffer and return &gb->handle. WRAP_HANDLE
++        // keeps ownership with mCirculatingBuffers / the HandleImporter.
++        std::unordered_map<uint64_t, sp<GraphicBuffer>> mWrappedBuffers;
++        uint32_t mBufferWidth = 0;
++        uint32_t mBufferHeight = 0;
++        int mBufferFormat = 0;
+     } mHalPreviewWindow;
+ 
+     // gating access to mDevice, mInitFail, mDisconnected
+diff --git a/camera/provider/2.4-legacy/Android.bp b/camera/provider/2.4-legacy/Android.bp
+index e95ad89..942dd34 100644
+--- a/camera/provider/2.4-legacy/Android.bp
++++ b/camera/provider/2.4-legacy/Android.bp
+@@ -18,6 +18,7 @@ cc_library_shared {
+         "android.hidl.memory@1.0",
+         "liblog",
+         "libhardware",
++        "libui",
+         "libcamera_metadata"
+     ],
+     static_libs: [
+-- 
+2.25.1
+
