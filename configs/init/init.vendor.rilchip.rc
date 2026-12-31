@@ -8,7 +8,7 @@ service ril-daemon /vendor/bin/hw/rild -l ${rild.libpath} -- -d /dev/ttyC0
     class main
     user radio
     group radio cache inet misc audio log system readproc wakelock oem_5432 net_admin net_raw
-    capabilities CHOWN SETUID SETGID
+    capabilities CHOWN SETUID SETGID BLOCK_SUSPEND NET_ADMIN NET_RAW
     disabled
 
 on property:mtk.md1.status=ready

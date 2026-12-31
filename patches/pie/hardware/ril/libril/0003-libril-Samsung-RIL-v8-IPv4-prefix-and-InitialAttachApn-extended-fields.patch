@@ -1,0 +1,180 @@
+From b9784d0a87439616eb7ce41247667dda858eae84 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 15:27:20 +0300
+Subject: [PATCH] libril: Samsung RIL v8 IPv4 prefix and InitialAttachApn
+ extended fields
+
+Samsung libsec-ril.so (RIL v8) returns IPv4 addresses without a prefix and expects two trailing fields on SET_INITIAL_ATTACH_APN. The kernel interface is configured with /8, so append /8 to prefixless IPv4 addresses for the framework. Add RIL_InitialAttachApn_samsung with roamingProtocol (default IP) and imsType (0), and send it for RIL v8. AOSP RIL behavior is unchanged.
+
+Change-Id: Id0ef1cf35640ccfe26f1a02f4961d77783cd5503
+---
+ include/telephony/ril.h | 12 ++++++
+ libril/ril_service.cpp  | 94 +++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 102 insertions(+), 4 deletions(-)
+
+diff --git a/include/telephony/ril.h b/include/telephony/ril.h
+index e189777..ee4525b 100644
+--- a/include/telephony/ril.h
++++ b/include/telephony/ril.h
+@@ -7135,6 +7135,18 @@ typedef struct {
+     char *password;             /* the password for APN, or NULL */
+ } RIL_InitialAttachApn;
+ 
++/* Samsung RIL v8 expects two trailing fields on SET_INITIAL_ATTACH_APN.
++ * The AOSP RIL_InitialAttachApn above is intentionally left unchanged. */
++typedef struct {
++    char *apn;                  /* the APN to connect to */
++    char *protocol;             /* home-network PDP type */
++    int authtype;               /* authentication protocol used for this PDP context */
++    char *username;             /* the username for APN, or NULL */
++    char *password;             /* the password for APN, or NULL */
++    char *roamingProtocol;      /* roaming-network PDP type, default "IP" */
++    int imsType;                /* Samsung IMS type, default 0 */
++} RIL_InitialAttachApn_samsung;
++
+ typedef struct {
+     char *apn;                  /* the APN to connect to */
+     char *protocol;             /* one of the PDP_type values in TS 27.007 section 10.1.1 used on
+diff --git a/libril/ril_service.cpp b/libril/ril_service.cpp
+index 65f7c03..f417e3e 100644
+--- a/libril/ril_service.cpp
++++ b/libril/ril_service.cpp
+@@ -31,6 +31,7 @@
+ #include <hidl/HidlTransportSupport.h>
+ #include <utils/SystemClock.h>
+ #include <inttypes.h>
++#include <string>
+ 
+ #define INVALID_HEX_CHAR 16
+ 
+@@ -580,6 +581,52 @@ hidl_string convertCharPtrToHidlString(const char *ptr) {
+     return ret;
+ }
+ 
++static bool isSamsungRilV8() {
++    return s_vendorFunctions != NULL && s_vendorFunctions->version == 8;
++}
++
++// Samsung RIL v8 reports IPv4 addresses without a prefix.  The kernel
++// interface is configured with /8, so the framework must see the same
++// prefix or netd cannot install the IPv4 default route.
++static std::string normalizeSamsungAddresses(const char* addresses) {
++    if (addresses == nullptr) {
++        return std::string();
++    }
++
++    std::string in(addresses);
++    std::string out;
++    size_t start = 0;
++    while (start < in.size()) {
++        size_t end = in.find(' ', start);
++        std::string token = in.substr(start,
++                end == std::string::npos ? std::string::npos : end - start);
++        if (!token.empty()) {
++            bool isIpv6 = token.find(':') != std::string::npos;
++            bool hasPrefix = token.find('/') != std::string::npos;
++            if (!isIpv6 && !hasPrefix) {
++                token += "/8";
++            }
++            if (!out.empty()) {
++                out += " ";
++            }
++            out += token;
++        }
++        if (end == std::string::npos) {
++            break;
++        }
++        start = end + 1;
++    }
++    return out;
++}
++
++static hidl_string convertRilAddresses(const char* addresses) {
++    if (isSamsungRilV8()) {
++        std::string normalized = normalizeSamsungAddresses(addresses);
++        return hidl_string(normalized.c_str());
++    }
++    return convertCharPtrToHidlString(addresses);
++}
++
+ bool dispatchVoid(int serial, int slotId, int request) {
+     RequestInfo *pRI = android::addRequestToList(serial, slotId, request);
+     if (pRI == NULL) {
+@@ -2057,7 +2104,46 @@ Return<void> RadioImpl::setInitialAttachApn(int32_t serial, const DataProfileInf
+         return Void();
+     }
+ 
+-    if (s_vendorFunctions->version <= 14) {
++    if (s_vendorFunctions->version == 8) {
++        RIL_InitialAttachApn_samsung iaa = {};
++
++        if (!copyHidlStringToRil(&iaa.apn, dataProfileInfo.apn, pRI, true)) {
++            return Void();
++        }
++
++        const hidl_string &protocol =
++                (isRoaming ? dataProfileInfo.roamingProtocol : dataProfileInfo.protocol);
++
++        if (!copyHidlStringToRil(&iaa.protocol, protocol, pRI)) {
++            memsetAndFreeStrings(1, iaa.apn);
++            return Void();
++        }
++
++        hidl_string roamingProtocol = dataProfileInfo.roamingProtocol;
++        if (roamingProtocol.size() == 0) {
++            roamingProtocol = hidl_string("IP");
++        }
++        if (!copyHidlStringToRil(&iaa.roamingProtocol, roamingProtocol, pRI)) {
++            memsetAndFreeStrings(2, iaa.apn, iaa.protocol);
++            return Void();
++        }
++
++        iaa.authtype = (int) dataProfileInfo.authType;
++        if (!copyHidlStringToRil(&iaa.username, dataProfileInfo.user, pRI)) {
++            memsetAndFreeStrings(3, iaa.apn, iaa.protocol, iaa.roamingProtocol);
++            return Void();
++        }
++        if (!copyHidlStringToRil(&iaa.password, dataProfileInfo.password, pRI)) {
++            memsetAndFreeStrings(4, iaa.apn, iaa.protocol, iaa.roamingProtocol, iaa.username);
++            return Void();
++        }
++        iaa.imsType = 0;
++
++        CALL_ONREQUEST(RIL_REQUEST_SET_INITIAL_ATTACH_APN, &iaa, sizeof(iaa), pRI, mSlotId);
++
++        memsetAndFreeStrings(5, iaa.apn, iaa.protocol, iaa.roamingProtocol, iaa.username,
++                iaa.password);
++    } else if (s_vendorFunctions->version <= 14) {
+         RIL_InitialAttachApn iaa = {};
+ 
+         if (!copyHidlStringToRil(&iaa.apn, dataProfileInfo.apn, pRI, true)) {
+@@ -7258,7 +7344,7 @@ void convertRilDataCallToHal(RIL_Data_Call_Response_v6 *dcResponse,
+     dcResult.active = dcResponse->active;
+     dcResult.type = convertCharPtrToHidlString(dcResponse->type);
+     dcResult.ifname = convertCharPtrToHidlString(dcResponse->ifname);
+-    dcResult.addresses = convertCharPtrToHidlString(dcResponse->addresses);
++    dcResult.addresses = convertRilAddresses(dcResponse->addresses);
+     dcResult.dnses = convertCharPtrToHidlString(dcResponse->dnses);
+     dcResult.gateways = convertCharPtrToHidlString(dcResponse->gateways);
+     dcResult.pcscf = hidl_string();
+@@ -7273,7 +7359,7 @@ void convertRilDataCallToHal(RIL_Data_Call_Response_v9 *dcResponse,
+     dcResult.active = dcResponse->active;
+     dcResult.type = convertCharPtrToHidlString(dcResponse->type);
+     dcResult.ifname = convertCharPtrToHidlString(dcResponse->ifname);
+-    dcResult.addresses = convertCharPtrToHidlString(dcResponse->addresses);
++    dcResult.addresses = convertRilAddresses(dcResponse->addresses);
+     dcResult.dnses = convertCharPtrToHidlString(dcResponse->dnses);
+     dcResult.gateways = convertCharPtrToHidlString(dcResponse->gateways);
+     dcResult.pcscf = convertCharPtrToHidlString(dcResponse->pcscf);
+@@ -7288,7 +7374,7 @@ void convertRilDataCallToHal(RIL_Data_Call_Response_v11 *dcResponse,
+     dcResult.active = dcResponse->active;
+     dcResult.type = convertCharPtrToHidlString(dcResponse->type);
+     dcResult.ifname = convertCharPtrToHidlString(dcResponse->ifname);
+-    dcResult.addresses = convertCharPtrToHidlString(dcResponse->addresses);
++    dcResult.addresses = convertRilAddresses(dcResponse->addresses);
+     dcResult.dnses = convertCharPtrToHidlString(dcResponse->dnses);
+     dcResult.gateways = convertCharPtrToHidlString(dcResponse->gateways);
+     dcResult.pcscf = convertCharPtrToHidlString(dcResponse->pcscf);
+-- 
+2.25.1
+
