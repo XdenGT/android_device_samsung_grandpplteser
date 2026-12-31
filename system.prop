@@ -124,6 +124,7 @@ ro.audio.silent=0
 # Camera
 camera.hal1.packagelist=com.android.camera,org.lineageos.snap,com.whatsapp
 media.stagefright.legacyencoder=true
+media.stagefright.less-secure=true
 
 
 ro.kernel.zio=38,108,105,16

@@ -1,0 +1,15 @@
+diff --git a/media/libstagefright/codecs/avcenc/SoftAVCEnc.cpp b/media/libstagefright/codecs/avcenc/SoftAVCEnc.cpp
+index 379d41e07..3d01bf2de 100644
+--- a/media/libstagefright/codecs/avcenc/SoftAVCEnc.cpp
++++ b/media/libstagefright/codecs/avcenc/SoftAVCEnc.cpp
+@@ -1222,8 +1222,8 @@ OMX_ERRORTYPE SoftAVC::setEncodeArgs(
+         {
+             ps_inp_raw_buf->apv_bufs[0] = pu1_buf;
+             pu1_buf += (mStride) * mHeight;
+-            ps_inp_raw_buf->apv_bufs[1] = pu1_buf;
+-            pu1_buf += (mStride / 2) * mHeight / 2;
++            // MTK legacy camera: YV12 input (Y,V,U); swap U/V for AVC library.
++            ps_inp_raw_buf->apv_bufs[1] = pu1_buf + (mStride / 2) * mHeight / 2;
+             ps_inp_raw_buf->apv_bufs[2] = pu1_buf;
+ 
+             ps_inp_raw_buf->au4_wd[0] = mWidth;

@@ -1,0 +1,13 @@
+diff --git a/services/camera/libcameraservice/api1/CameraClient.cpp b/services/camera/libcameraservice/api1/CameraClient.cpp
+index a5aa4742a..220a04680 100644
+--- a/services/camera/libcameraservice/api1/CameraClient.cpp
++++ b/services/camera/libcameraservice/api1/CameraClient.cpp
+@@ -697,6 +697,8 @@ status_t CameraClient::setParameters(const String8& params) {
+ 
+     mLatestSetParameters = CameraParameters(params);
+     CameraParameters p(params);
++    // MTK legacy camera: force ZSD off (Pass1 ring buffer starvation workaround)
++    p.set("zsd-mode", "off");
+     return mHardware->setParameters(p);
+ }
+ 
