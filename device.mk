@@ -19,6 +19,12 @@ PRODUCT_FULL_TREBLE_OVERRIDE := false
 DEVICE_PATH := device/samsung/grandpplteser
 VENDOR_PATH := vendor/samsung/grandpplteser
 
+# Override the vendor gpio_keys.kl so the physical Home key (scancode 172)
+# is a wake key. This entry must precede the vendor inherit so it is the
+# first PRODUCT_COPY_FILES entry for the destination and wins the
+# duplicate-destination check.
+PRODUCT_COPY_FILES += $(DEVICE_PATH)/configs/gpio_keys.kl:system/usr/keylayout/gpio_keys.kl
+
 # Vendor
 $(call inherit-product-if-exists, vendor/samsung/grandpplteser/grandpplteser-vendor.mk)
 
@@ -388,5 +394,5 @@ PRODUCT_PACKAGES := $(filter-out webview,$(PRODUCT_PACKAGES))
 
 # Build-32 (v1.4): append the project version after the device name
 # so the ZIP is lineage-16.0-YYYYMMDD-UNOFFICIAL-grandpplteser-v1.4.zip
-LINEAGE_DEVICE_VERSION_SUFFIX := -v1.16
+LINEAGE_DEVICE_VERSION_SUFFIX := -v1.17
 
