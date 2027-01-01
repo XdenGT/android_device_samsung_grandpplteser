@@ -61,12 +61,19 @@ TARGET_PROCESS_SDK_VERSION_OVERRIDE += \
     /system/bin/cameraserver=22 \
     /system/bin/mediaserver=22 \
     /system/vendor/bin/hw/rild=27 \
-    /vendor/bin/hw/rild=27
+    /vendor/bin/hw/rild=27 \
+    /system/xbin/mnld=27 \
+    /vendor/bin/mnld=27 \
+    /system/vendor/bin/mnld=27
 # rild: libsec-ril.so uses uninitialized mutex attrs; SDK < 28 avoids the
 # Pie bionic PI-mutex path (bionic/libc/bionic/pthread_mutex.cpp:529).
 # Linker matches readlink(/proc/self/exe); on this non-Treble build the
 # resolved path is /system/vendor/bin/hw/rild, /vendor entry is kept too.
 # If needed, add: /system/bin/audioserver=22
+# mnld: the Oreo prebuilt mnld (libmnl) destroys the same mutex twice on
+# MNL_CMD_STOP. Pie bionic API>=28 turns that into a FORTIFY SIGABRT, and the
+# mnld ELF has no API note so the linker defaults to SDK 28. Force SDK 27 for
+# the resolved path /system/xbin/mnld (the /vendor variants are harmless).
 
 # Liblight
 TARGET_PROVIDES_LIBLIGHT := true

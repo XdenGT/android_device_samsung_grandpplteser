@@ -1,0 +1,31 @@
+From 0d27b84b64d7010468a862069e780532c19e44c8 Mon Sep 17 00:00:00 2001
+From: XdenGT <XdenGT@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 23:59:49 +0300
+Subject: [PATCH] gnss: remove misc group from gnss@1.0-service rc
+
+With gps.default.so relocated to /data/misc/gps/c_sock the GNSS service
+no longer needs access to /data/misc. Keep inet for the AF_INET socket.
+
+Removing misc stops the service from creating /data/misc/codec_sock as
+gps:inet. That ownership, combined with the sticky bit on /data/misc,
+prevented media/camera from unlinking/connecting the socket and left
+media.camera unavailable.
+
+Change-Id: Ifd7ae5912775de720c45115ef13df399e8904fe3
+---
+ gnss/1.0/default/android.hardware.gnss@1.0-service.rc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/gnss/1.0/default/android.hardware.gnss@1.0-service.rc b/gnss/1.0/default/android.hardware.gnss@1.0-service.rc
+index 1a44d340..19100bd2 100644
+--- a/gnss/1.0/default/android.hardware.gnss@1.0-service.rc
++++ b/gnss/1.0/default/android.hardware.gnss@1.0-service.rc
+@@ -1,4 +1,4 @@
+ service vendor.gnss_service /vendor/bin/hw/android.hardware.gnss@1.0-service
+     class hal
+     user gps
+-    group system gps radio
++    group system gps radio inet
+-- 
+2.25.1
+
